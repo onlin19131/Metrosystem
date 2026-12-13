@@ -1,0 +1,1647 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>اسلایدر تصویر حرفه‌ای | ایمپورت URL، بک‌آپ JSON و خروجی اکسل</title>
+
+    <!-- فونت فارسی وزیرمتن -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Vazirmatn', 'system-ui', 'sans-serif'],
+                    },
+                    colors: {
+                        dark: {
+                            950: '#070b14',
+                            900: '#0f172a',
+                            850: '#162033',
+                            800: '#1e293b',
+                            700: '#334155',
+                        }
+                    }
+                }
+            }
+        };
+    </script>
+
+    <!-- آیکون‌های Lucide -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <!-- کتابخانه SheetJS برای تولید فایل استاندارد اکسل (.xlsx) -->
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+
+    <style>
+        body {
+            font-family: 'Vazirmatn', sans-serif;
+            background-color: #070b14;
+            color: #f8fafc;
+            overflow-x: hidden;
+        }
+
+        .no-scrollbar::-webkit-scrollbar {
+            height: 6px;
+            width: 6px;
+        }
+        .no-scrollbar::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.55);
+            border-radius: 9999px;
+        }
+        .no-scrollbar::-webkit-scrollbar-thumb {
+            background: rgba(71, 85, 105, 0.65);
+            border-radius: 9999px;
+        }
+        .no-scrollbar::-webkit-scrollbar-thumb:hover {
+            background: rgba(99, 102, 241, 0.85);
+        }
+
+        @keyframes slideFadeIn {
+            0% {
+                opacity: 0.25;
+                transform: scale(1.03);
+            }
+            100% {
+                opacity: 1;
+                transform: scale(1);
+            }
+        }
+
+        .slide-animate {
+            animation: slideFadeIn 0.42s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+
+        .glass-panel {
+            background: rgba(15, 23, 42, 0.76);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1px solid rgba(148, 163, 184, 0.15);
+        }
+
+        #slider-viewport:fullscreen {
+            width: 100vw;
+            height: 100vh;
+            border-radius: 0;
+            background-color: #030712;
+        }
+
+        #slider-viewport:fullscreen #main-slide-image {
+            max-height: 92vh;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-indigo-500 selection:text-white">
+
+    <!-- هدر اصلی و نوار ابزار سریع -->
+    <header class="sticky top-0 z-30 glass-panel border-b border-slate-800/80">
+        <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-3.5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+            <!-- هویت و عنوان برنامه -->
+            <div class="flex items-center justify-between gap-3">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-600 via-blue-600 to-cyan-500 flex items-center justify-center shadow-lg shadow-indigo-500/25 shrink-0">
+                        <i data-lucide="images" class="w-5 h-5 text-white"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-sm sm:text-lg font-bold text-white tracking-tight">اسلایدر تصویر حرفه‌ای</h1>
+                        <p class="text-[11px] sm:text-xs text-slate-400">ایمپورت URL، بک‌آپ کامل JSON و خروجی اکسل</p>
+                    </div>
+                </div>
+                <span class="lg:hidden px-2.5 py-1 rounded-lg bg-slate-800/90 border border-slate-700/70 text-[11px] text-cyan-400 font-semibold">
+                    <span id="mobile-slide-count">0</span> تصویر
+                </span>
+            </div>
+
+            <!-- دکمه‌های عملیاتی (ایمپورت URL، بک‌آپ JSON، ایمپورت JSON، دانلود اکسل، مدیریت) -->
+            <div class="flex flex-wrap items-center gap-2">
+                <!-- دکمه ایمپورت تصویر URL -->
+                <button id="btn-open-import" type="button" class="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 active:scale-95 text-white text-xs sm:text-sm font-semibold transition-all shadow-lg shadow-indigo-600/25 cursor-pointer">
+                    <i data-lucide="plus-circle" class="w-4 h-4 shrink-0"></i>
+                    <span>ایمپورت URL</span>
+                </button>
+
+                <!-- دکمه تکی بک‌آپ کامل JSON -->
+                <button id="btn-json-backup" type="button" title="دانلود فایل بک‌آپ کامل JSON شامل همه اطلاعات و URL تصاویر" class="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white text-xs sm:text-sm font-semibold transition-all shadow-lg shadow-emerald-600/20 cursor-pointer">
+                    <i data-lucide="file-json" class="w-4 h-4 shrink-0"></i>
+                    <span>بک‌آپ JSON</span>
+                </button>
+
+                <!-- دکمه ایمپورت JSON -->
+                <button id="btn-open-json-import" type="button" title="بازیابی یا ادغام اسلایدها و تنظیمات از فایل JSON" class="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-emerald-300 border border-emerald-500/40 text-xs sm:text-sm font-semibold transition-all cursor-pointer">
+                    <i data-lucide="upload" class="w-4 h-4 shrink-0"></i>
+                    <span>ایمپورت JSON</span>
+                </button>
+
+                <!-- دکمه دانلود اکسل (.xlsx) -->
+                <button id="btn-download-excel" type="button" title="دانلود فایل اکسل (.xlsx) شامل تمامی تصاویر و لینک‌های URL" class="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 active:scale-95 text-white text-xs sm:text-sm font-semibold transition-all shadow-lg shadow-teal-600/20 cursor-pointer">
+                    <i data-lucide="sheet" class="w-4 h-4 shrink-0"></i>
+                    <span>دانلود اکسل</span>
+                </button>
+
+                <!-- دکمه مدیریت اسلایدها -->
+                <button id="btn-open-manager" type="button" class="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-200 border border-slate-700/80 text-xs sm:text-sm font-medium transition-all cursor-pointer">
+                    <i data-lucide="layers" class="w-4 h-4 text-cyan-400 shrink-0"></i>
+                    <span>مدیریت</span>
+                    <span id="badge-count" class="px-2 py-0.5 text-[11px] rounded-full bg-slate-950 text-cyan-400 font-bold">0</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- محتوای اصلی -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-5 sm:py-7 flex flex-col gap-5">
+
+        <!-- نمایشگر اصلی اسلایدر -->
+        <section id="slider-viewport" class="relative w-full rounded-2xl overflow-hidden bg-slate-900 border border-slate-800/90 shadow-2xl select-none group">
+
+            <!-- نوار پیشرفت پخش خودکار -->
+            <div class="absolute top-0 left-0 right-0 h-1 bg-slate-800/80 z-20">
+                <div id="autoplay-progress" class="h-full bg-gradient-to-l from-indigo-500 via-cyan-400 to-emerald-400 w-0 transition-none"></div>
+            </div>
+
+            <!-- نوار کنترل بالای اسلایدر -->
+            <div class="absolute top-3.5 left-3.5 right-3.5 z-20 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+                <div class="pointer-events-auto flex items-center gap-2 px-3.5 py-1.5 rounded-xl glass-panel text-xs sm:text-sm font-semibold text-slate-100 shadow-md">
+                    <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                    <span>اسلاید</span>
+                    <span id="slide-counter" class="text-cyan-400 font-bold">1 / 5</span>
+                    <span id="slide-tag-badge" class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-md bg-indigo-500/20 border border-indigo-400/30 text-[11px] text-indigo-300">طبیعت</span>
+                </div>
+
+                <div class="pointer-events-auto flex items-center gap-1.5 sm:gap-2 p-1.5 rounded-xl glass-panel shadow-md">
+                    <button id="btn-autoplay" type="button" title="پخش خودکار / توقف (Space)" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-800/90 hover:bg-indigo-600 text-slate-200 hover:text-white transition-colors cursor-pointer">
+                        <i id="icon-autoplay" data-lucide="play" class="w-4 h-4"></i>
+                        <span id="text-autoplay" class="hidden md:inline">پخش خودکار</span>
+                    </button>
+
+                    <select id="select-speed" title="سرعت تغییر اسلاید" class="bg-slate-800/90 text-slate-200 text-xs rounded-lg px-2 py-1.5 border border-slate-700/70 focus:outline-none focus:border-indigo-500 cursor-pointer">
+                        <option value="2000">۲ ثانیه</option>
+                        <option value="3500" selected>۳.۵ ثانیه</option>
+                        <option value="5000">۵ ثانیه</option>
+                        <option value="8000">۸ ثانیه</option>
+                    </select>
+
+                    <div class="w-px h-5 bg-slate-700/80 mx-0.5"></div>
+
+                    <button id="btn-zoom" type="button" title="بزرگ‌نمایی تصویر (Z)" class="p-1.5 rounded-lg bg-slate-800/90 hover:bg-slate-700 text-slate-200 transition-colors cursor-pointer">
+                        <i id="icon-zoom" data-lucide="zoom-in" class="w-4 h-4"></i>
+                    </button>
+
+                    <button id="btn-fullscreen" type="button" title="حالت تمام‌صفحه (F)" class="p-1.5 rounded-lg bg-slate-800/90 hover:bg-slate-700 text-slate-200 transition-colors cursor-pointer">
+                        <i id="icon-fullscreen" data-lucide="maximize" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- صحنه نمایش تصویر -->
+            <div id="slide-stage" class="relative w-full h-[50vh] sm:h-[60vh] lg:h-[66vh] flex items-center justify-center bg-dark-950 overflow-hidden cursor-grab active:cursor-grabbing">
+                <img id="ambient-bg-image" src="" alt="" aria-hidden="true" class="absolute inset-0 w-full h-full object-cover blur-2xl opacity-25 scale-110 pointer-events-none transition-all duration-700">
+
+                <div id="image-loader" class="hidden absolute inset-0 z-10 flex flex-col items-center justify-center bg-slate-950/65 backdrop-blur-sm">
+                    <div class="w-10 h-10 border-4 border-indigo-500/30 border-t-indigo-500 rounded-full animate-spin"></div>
+                    <span class="text-xs text-slate-300 mt-3">در حال بارگذاری تصویر...</span>
+                </div>
+
+                <img id="main-slide-image" src="" alt="تصویر اسلاید" class="relative z-10 max-w-full max-h-full w-full h-full object-contain transition-transform duration-300 ease-out">
+            </div>
+
+            <!-- دکمه قبلی (راست در RTL) -->
+            <button id="btn-prev" type="button" aria-label="اسلاید قبلی" title="اسلاید قبلی (فلش راست)" class="absolute right-3 sm:right-5 top-1/2 -translate-y-1/2 z-20 p-3 sm:p-3.5 rounded-2xl glass-panel hover:bg-indigo-600/90 text-white border border-white/15 shadow-xl transition-all duration-200 opacity-85 sm:opacity-0 sm:group-hover:opacity-100 active:scale-90 cursor-pointer">
+                <i data-lucide="chevron-right" class="w-5 h-5 sm:w-6 sm:h-6"></i>
+            </button>
+
+            <!-- دکمه بعدی (چپ در RTL) -->
+            <button id="btn-next" type="button" aria-label="اسلاید بعدی" title="اسلاید بعدی (فلش چپ)" class="absolute left-3 sm:left-5 top-1/2 -translate-y-1/2 z-20 p-3 sm:p-3.5 rounded-2xl glass-panel hover:bg-indigo-600/90 text-white border border-white/15 shadow-xl transition-all duration-200 opacity-85 sm:opacity-0 sm:group-hover:opacity-100 active:scale-90 cursor-pointer">
+                <i data-lucide="chevron-left" class="w-5 h-5 sm:w-6 sm:h-6"></i>
+            </button>
+
+            <!-- زیرنویس تصویر و اکشن‌های سریع -->
+            <div id="caption-overlay" class="absolute bottom-0 inset-x-0 z-20 bg-gradient-to-t from-slate-950 via-slate-950/85 to-transparent pt-12 pb-4 px-4 sm:px-7">
+                <div class="max-w-5xl flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+                    <div class="min-w-0">
+                        <h2 id="slide-title" class="text-base sm:text-xl font-bold text-white drop-shadow truncate">عنوان تصویر</h2>
+                        <p id="slide-desc" class="text-xs sm:text-sm text-slate-300 mt-1 line-clamp-2 leading-relaxed">توضیحات تصویر در این بخش نمایش داده می‌شود.</p>
+                    </div>
+                    <div class="flex items-center gap-2 shrink-0">
+                        <button id="btn-quick-edit" type="button" title="ویرایش سریع این اسلاید" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-500/25 hover:bg-indigo-500/40 border border-indigo-400/30 text-xs text-indigo-200 transition-colors cursor-pointer">
+                            <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                            <span>ویرایش</span>
+                        </button>
+                        <button id="btn-copy-url" type="button" title="کپی لینک مستقیم تصویر" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs text-slate-200 transition-colors cursor-pointer">
+                            <i data-lucide="link" class="w-3.5 h-3.5"></i>
+                            <span>کپی لینک</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- نوار تصاویر بندانگشتی -->
+        <section class="glass-panel rounded-2xl p-3 sm:p-4 shadow-lg">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5 px-1">
+                <span class="text-xs font-semibold text-slate-300 flex items-center gap-1.5">
+                    <i data-lucide="gallery-thumbnails" class="w-4 h-4 text-indigo-400"></i>
+                    نوار مرور سریع تصاویر
+                </span>
+                <span class="text-[11px] text-slate-400">
+                    کلیدها: <kbd class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-200">◄</kbd> <kbd class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-200">►</kbd> جابه‌جایی | <kbd class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-200">Space</kbd> پخش خودکار
+                </span>
+            </div>
+            <div id="thumbnails-container" class="flex items-center gap-3 overflow-x-auto pb-1.5 no-scrollbar scroll-smooth"></div>
+        </section>
+    </main>
+
+    <!-- ===================================================================== -->
+    <!-- مودال ۱: ایمپورت تصویر از طریق URL (تکی و دسته‌ای)                      -->
+    <!-- ===================================================================== -->
+    <div id="modal-import" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md">
+        <div class="w-full max-w-xl rounded-2xl bg-slate-900 border border-slate-700/80 shadow-2xl overflow-hidden">
+            <div class="px-6 py-4 bg-slate-800/70 border-b border-slate-700/70 flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <div class="p-2 rounded-xl bg-indigo-500/20 text-indigo-400">
+                        <i data-lucide="image-plus" class="w-5 h-5"></i>
+                    </div>
+                    <h3 class="text-base font-bold text-white">افزودن تصویر از طریق URL</h3>
+                </div>
+                <button type="button" class="btn-close-modal p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-700/70 transition-colors cursor-pointer">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div class="px-6 pt-4">
+                <div class="grid grid-cols-2 gap-2 p-1 rounded-xl bg-slate-950 border border-slate-800">
+                    <button id="tab-single-import" type="button" class="py-2 px-3 rounded-lg text-xs sm:text-sm font-semibold bg-indigo-600 text-white transition-all cursor-pointer">
+                        افزودن تکی
+                    </button>
+                    <button id="tab-bulk-import" type="button" class="py-2 px-3 rounded-lg text-xs sm:text-sm font-medium text-slate-400 hover:text-white transition-all cursor-pointer">
+                        ایمپورت دسته‌ای
+                    </button>
+                </div>
+            </div>
+
+            <!-- ایمپورت تکی -->
+            <form id="form-single-import" class="p-6 space-y-4">
+                <div>
+                    <label for="input-url" class="block text-xs font-semibold text-slate-300 mb-1.5">لینک مستقیم تصویر (URL) <span class="text-rose-400">*</span></label>
+                    <input type="url" id="input-url" required dir="ltr" placeholder="https://example.com/photo.jpg"
+                        class="w-full px-4 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-slate-100 text-sm placeholder-slate-500 focus:outline-none focus:border-indigo-500">
+                    <p id="url-validation-msg" class="text-xs mt-1.5 hidden"></p>
+                </div>
+
+                <div id="live-preview-box" class="hidden rounded-xl border border-slate-700/80 bg-slate-950/80 p-3 flex items-center gap-3">
+                    <img id="live-preview-img" src="" alt="پیش‌نمایش" class="w-16 h-16 rounded-lg object-cover bg-slate-800 shrink-0">
+                    <div class="text-xs">
+                        <p id="live-preview-status" class="font-semibold text-emerald-400">تصویر معتبر است</p>
+                        <p id="live-preview-dim" class="text-slate-400 mt-0.5"></p>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label for="input-title" class="block text-xs font-semibold text-slate-300 mb-1.5">عنوان اسلاید</label>
+                        <input type="text" id="input-title" placeholder="مثلاً: نمای شبانه شهر"
+                            class="w-full px-4 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-slate-100 text-sm placeholder-slate-500 focus:outline-none focus:border-indigo-500">
+                    </div>
+                    <div>
+                        <label for="input-tag" class="block text-xs font-semibold text-slate-300 mb-1.5">برچسب / دسته‌بندی</label>
+                        <input type="text" id="input-tag" placeholder="مثلاً: معماری یا طبیعت"
+                            class="w-full px-4 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-slate-100 text-sm placeholder-slate-500 focus:outline-none focus:border-indigo-500">
+                    </div>
+                </div>
+
+                <div>
+                    <label for="input-desc" class="block text-xs font-semibold text-slate-300 mb-1.5">توضیحات کوتاه</label>
+                    <textarea id="input-desc" rows="2" placeholder="توضیح مختصری درباره تصویر..."
+                        class="w-full px-4 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-slate-100 text-sm placeholder-slate-500 focus:outline-none focus:border-indigo-500 resize-none"></textarea>
+                </div>
+
+                <div class="pt-2 flex items-center justify-end gap-3">
+                    <button type="button" class="btn-close-modal px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs sm:text-sm font-medium transition-colors cursor-pointer">انصراف</button>
+                    <button type="submit" id="btn-submit-single" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs sm:text-sm font-semibold shadow-lg shadow-indigo-600/25 transition-all cursor-pointer">
+                        افزودن به اسلایدر
+                    </button>
+                </div>
+            </form>
+
+            <!-- ایمپورت دسته‌ای -->
+            <form id="form-bulk-import" class="hidden p-6 space-y-4">
+                <div>
+                    <label for="input-bulk-urls" class="block text-xs font-semibold text-slate-300 mb-1.5">
+                        لیست لینک‌های تصویر (هر خط یک لینک)
+                    </label>
+                    <textarea id="input-bulk-urls" rows="6" dir="ltr" placeholder="https://example.com/1.jpg | عنوان اول | طبیعت&#10;https://example.com/2.jpg | عنوان دوم&#10;https://example.com/3.jpg"
+                        class="w-full px-4 py-3 rounded-xl bg-slate-950 border border-slate-700 text-slate-100 text-xs sm:text-sm font-mono placeholder-slate-600 focus:outline-none focus:border-indigo-500 leading-relaxed"></textarea>
+                    <p class="text-[11px] text-slate-400 mt-1.5">
+                        فرمت اختیاری هر خط: <code class="text-cyan-400">URL | عنوان | برچسب</code>
+                    </p>
+                </div>
+
+                <div class="pt-2 flex items-center justify-end gap-3">
+                    <button type="button" class="btn-close-modal px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs sm:text-sm font-medium transition-colors cursor-pointer">انصراف</button>
+                    <button type="submit" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs sm:text-sm font-semibold shadow-lg shadow-indigo-600/25 transition-all cursor-pointer">
+                        بررسی و ایمپورت دسته‌ای
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- مودال ۲: ایمپورت و بازیابی فایل / متن JSON                              -->
+    <!-- ===================================================================== -->
+    <div id="modal-json-import" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md">
+        <div class="w-full max-w-2xl max-h-[90vh] flex flex-col rounded-2xl bg-slate-900 border border-slate-700/80 shadow-2xl overflow-hidden">
+            <div class="px-6 py-4 bg-slate-800/70 border-b border-slate-700/70 flex items-center justify-between shrink-0">
+                <div class="flex items-center gap-2.5">
+                    <div class="p-2 rounded-xl bg-emerald-500/20 text-emerald-400">
+                        <i data-lucide="file-json" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-base font-bold text-white">ایمپورت و بازیابی بک‌آپ JSON</h3>
+                        <p class="text-xs text-slate-400">انتخاب فایل `.json` یا چسباندن محتوای JSON با اعتبارسنجی اسکیما و لینک تصاویر</p>
+                    </div>
+                </div>
+                <button type="button" class="btn-close-modal p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-700/70 transition-colors cursor-pointer">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div class="p-6 overflow-y-auto space-y-4 flex-1 no-scrollbar">
+                <!-- انتخاب فایل JSON -->
+                <div class="rounded-xl border border-dashed border-slate-700 bg-slate-950/70 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                        <p class="text-xs sm:text-sm font-semibold text-slate-200">بارگذاری فایل بک‌آپ (.json)</p>
+                        <p class="text-[11px] text-slate-400 mt-0.5">پشتیبانی از فایل خروجی بک‌آپ همین اسلایدر یا آرایه اسلایدها</p>
+                    </div>
+                    <label class="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-emerald-500/30 text-xs font-semibold cursor-pointer transition-colors shrink-0">
+                        <i data-lucide="folder-open" class="w-4 h-4"></i>
+                        <span>انتخاب فایل JSON</span>
+                        <input id="input-json-file" type="file" accept=".json,application/json" class="hidden">
+                    </label>
+                </div>
+
+                <!-- ورود دستی متن JSON -->
+                <div>
+                    <label for="textarea-json-import" class="block text-xs font-semibold text-slate-300 mb-1.5">محتوای JSON</label>
+                    <textarea id="textarea-json-import" rows="6" dir="ltr" placeholder='{"schemaVersion": "1.0", "slides": [{"title": "...", "url": "https://..."}]}'
+                        class="w-full px-4 py-3 rounded-xl bg-slate-950 border border-slate-700 text-slate-100 text-xs font-mono placeholder-slate-600 focus:outline-none focus:border-emerald-500 leading-relaxed"></textarea>
+                </div>
+
+                <!-- حالت ایمپورت: جایگزینی یا ادغام -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <label class="flex items-start gap-2.5 p-3 rounded-xl bg-slate-950/80 border border-slate-800 cursor-pointer">
+                        <input type="radio" name="json-import-mode" value="merge" checked class="mt-1 accent-emerald-500">
+                        <div>
+                            <span class="block text-xs sm:text-sm font-semibold text-slate-100">افزودن به لیست فعلی (ادغام)</span>
+                            <span class="block text-[11px] text-slate-400">اسلایدهای معتبر به انتهای لیست فعلی اضافه می‌شوند</span>
+                        </div>
+                    </label>
+                    <label class="flex items-start gap-2.5 p-3 rounded-xl bg-slate-950/80 border border-slate-800 cursor-pointer">
+                        <input type="radio" name="json-import-mode" value="replace" class="mt-1 accent-emerald-500">
+                        <div>
+                            <span class="block text-xs sm:text-sm font-semibold text-slate-100">جایگزینی کامل (بازنشانی لیست)</span>
+                            <span class="block text-[11px] text-slate-400">لیست فعلی با اسلایدها و تنظیمات فایل JSON جایگزین می‌شود</span>
+                        </div>
+                    </label>
+                </div>
+
+                <!-- باکس پیش‌نمایش و اعتبارسنجی JSON -->
+                <div id="json-preview-box" class="hidden rounded-xl border border-slate-700/80 bg-slate-950 p-4 space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <span id="json-preview-summary" class="text-xs sm:text-sm font-bold text-emerald-400"></span>
+                        <span id="json-preview-meta" class="text-[11px] text-slate-400"></span>
+                    </div>
+                    <div id="json-preview-list" class="max-h-40 overflow-y-auto space-y-1.5 text-xs no-scrollbar"></div>
+                </div>
+            </div>
+
+            <div class="px-6 py-4 bg-slate-800/60 border-t border-slate-700/70 flex flex-wrap items-center justify-between gap-3 shrink-0">
+                <button id="btn-validate-json" type="button" class="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-cyan-500/30 text-xs sm:text-sm font-semibold transition-colors cursor-pointer">
+                    <i data-lucide="shield-check" class="w-4 h-4"></i>
+                    <span>اعتبارسنجی و پیش‌نمایش</span>
+                </button>
+                <div class="flex items-center gap-2.5">
+                    <button type="button" class="btn-close-modal px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs sm:text-sm font-medium transition-colors cursor-pointer">بستن</button>
+                    <button id="btn-apply-json-import" type="button" class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-semibold shadow-lg shadow-emerald-600/20 transition-all cursor-pointer">
+                        اعمال ایمپورت JSON
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- مودال ۳: مدیریت اسلایدها (ویرایش، جابه‌جایی، حذف، بازنشانی)          -->
+    <!-- ===================================================================== -->
+    <div id="modal-manager" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md">
+        <div class="w-full max-w-3xl max-h-[90vh] flex flex-col rounded-2xl bg-slate-900 border border-slate-700/80 shadow-2xl overflow-hidden">
+            <div class="px-6 py-4 bg-slate-800/70 border-b border-slate-700/70 flex items-center justify-between shrink-0">
+                <div class="flex items-center gap-2.5">
+                    <div class="p-2 rounded-xl bg-cyan-500/20 text-cyan-400">
+                        <i data-lucide="list-ordered" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-base font-bold text-white">مدیریت، ویرایش و ترتیب اسلایدها</h3>
+                        <p class="text-xs text-slate-400">امکان ویرایش عنوان، برچسب، توضیحات و URL هر تصویر با ذخیره خودکار</p>
+                    </div>
+                </div>
+                <button type="button" class="btn-close-modal p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-700/70 transition-colors cursor-pointer">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <!-- فرم ویرایش اسلاید انتخاب‌شده -->
+            <form id="form-edit-slide" class="hidden px-6 py-4 bg-slate-950/95 border-b border-indigo-500/30 space-y-3 shrink-0">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs sm:text-sm font-bold text-indigo-300 flex items-center gap-1.5">
+                        <i data-lucide="edit-3" class="w-4 h-4"></i>
+                        <span>ویرایش مشخصات اسلاید #<span id="edit-slide-number">1</span></span>
+                    </span>
+                    <button type="button" id="btn-cancel-edit" class="text-xs text-slate-400 hover:text-white cursor-pointer">انصراف از ویرایش</button>
+                </div>
+                <input type="hidden" id="edit-slide-index">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label for="edit-title" class="block text-[11px] font-semibold text-slate-300 mb-1">عنوان اسلاید</label>
+                        <input type="text" id="edit-title" required class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-slate-100 text-xs sm:text-sm focus:outline-none focus:border-indigo-500">
+                    </div>
+                    <div>
+                        <label for="edit-tag" class="block text-[11px] font-semibold text-slate-300 mb-1">برچسب / دسته‌بندی</label>
+                        <input type="text" id="edit-tag" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-slate-100 text-xs sm:text-sm focus:outline-none focus:border-indigo-500">
+                    </div>
+                </div>
+                <div>
+                    <label for="edit-url" class="block text-[11px] font-semibold text-slate-300 mb-1">لینک مستقیم تصویر (URL)</label>
+                    <input type="url" id="edit-url" dir="ltr" required class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-slate-100 text-xs sm:text-sm font-mono focus:outline-none focus:border-indigo-500">
+                </div>
+                <div>
+                    <label for="edit-desc" class="block text-[11px] font-semibold text-slate-300 mb-1">توضیحات</label>
+                    <input type="text" id="edit-desc" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-slate-100 text-xs sm:text-sm focus:outline-none focus:border-indigo-500">
+                </div>
+                <div class="flex justify-end gap-2 pt-1">
+                    <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold transition-colors cursor-pointer">
+                        ذخیره تغییرات اسلاید
+                    </button>
+                </div>
+            </form>
+
+            <div id="manager-list" class="p-4 sm:p-6 overflow-y-auto space-y-2.5 flex-1 no-scrollbar"></div>
+
+            <div class="px-6 py-4 bg-slate-800/50 border-t border-slate-700/70 flex flex-wrap items-center justify-between gap-3 shrink-0">
+                <button id="btn-reset-defaults" type="button" class="flex items-center gap-2 px-4 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-400 border border-rose-500/30 text-xs sm:text-sm font-semibold transition-colors cursor-pointer">
+                    <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+                    <span>بازنشانی به تصاویر پیش‌فرض</span>
+                </button>
+
+                <button type="button" class="btn-close-modal px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer">
+                    تایید و بستن
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- کانتینر پیام‌های Toast -->
+    <div id="toast-container" class="fixed bottom-5 left-5 z-50 flex flex-col gap-2.5 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const STORAGE_KEY = 'modern_rtl_image_slider_v2';
+            const JSON_SCHEMA_VERSION = '1.0.0';
+            const FALLBACK_IMAGE = 'https://placehold.co/1200x700/1e293b/94a3b8?text=%D8%AE%D8%B7%D8%A7+%D8%AF%D8%B1+%D8%A8%D8%A7%D8%B1%DA%AF%D8%B0%D8%A7%D8%B1%DB%8C+%D8%AA%D8%B5%D9%88%DB%8C%D8%B1';
+
+            const DEFAULT_SLIDES = [
+                {
+                    id: 'def-1',
+                    url: 'https://images.unsplash.com/photo-1513635269975-59663e0ac1ad?auto=format&fit=crop&w=1600&q=85',
+                    title: 'معماری مدرن شهری در گرگ‌ومیش',
+                    description: 'ترکیب نورپردازی شهری و خطوط هندسی پل‌ها و آسمان‌خراش‌ها در کنار رودخانه.',
+                    tag: 'معماری شهری',
+                    addedAt: '2026-12-01T08:00:00.000Z'
+                },
+                {
+                    id: 'def-2',
+                    url: 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=1600&q=85',
+                    title: 'دره یوسیمیتی و انعکاس کوهستان',
+                    description: 'منظره‌ای بکر از طبیعت کوهستانی در نور طلایی صبحگاه با بازتاب آرام در آب.',
+                    tag: 'طبیعت و کوهستان',
+                    addedAt: '2026-12-01T08:05:00.000Z'
+                },
+                {
+                    id: 'def-3',
+                    url: 'https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?auto=format&fit=crop&w=1600&q=85',
+                    title: 'برج‌های شیشه‌ای و هندسه معاصر',
+                    description: 'نمای زاویه‌دار از سازه‌های شیشه‌ای مدرن با انعکاس آسمان آبی.',
+                    tag: 'معماری مدرن',
+                    addedAt: '2026-12-01T08:10:00.000Z'
+                },
+                {
+                    id: 'def-4',
+                    url: 'https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?auto=format&fit=crop&w=1600&q=85',
+                    title: 'مه‌گرفتگی صبحگاهی بر فراز جنگل',
+                    description: 'تلالو پرتوهای خورشید از میان مه غلیظ در ارتفاعات سرسبز.',
+                    tag: 'جنگل و مه',
+                    addedAt: '2026-12-01T08:15:00.000Z'
+                },
+                {
+                    id: 'def-5',
+                    url: 'https://images.unsplash.com/photo-1519501025264-65ba15a82390?auto=format&fit=crop&w=1600&q=85',
+                    title: 'نمای شبانه کلان‌شهر و خطوط نور',
+                    description: 'پویایی زندگی شهری در شب با ثبت نوردهی طولانی از مسیرهای رفت‌وآمد.',
+                    tag: 'شب و نور',
+                    addedAt: '2026-12-01T08:20:00.000Z'
+                }
+            ];
+
+            let state = {
+                slides: [],
+                currentIndex: 0,
+                isAutoplay: false,
+                autoplayIntervalMs: 3500,
+                autoplayTimer: null,
+                progressTimer: null,
+                isZoomed: false,
+                confirmResetPending: false,
+                validatedJsonPayload: null
+            };
+
+            const dom = {
+                mainImage: document.getElementById('main-slide-image'),
+                ambientImage: document.getElementById('ambient-bg-image'),
+                imageLoader: document.getElementById('image-loader'),
+                slideTitle: document.getElementById('slide-title'),
+                slideDesc: document.getElementById('slide-desc'),
+                slideCounter: document.getElementById('slide-counter'),
+                slideTagBadge: document.getElementById('slide-tag-badge'),
+                badgeCount: document.getElementById('badge-count'),
+                mobileSlideCount: document.getElementById('mobile-slide-count'),
+                thumbnailsContainer: document.getElementById('thumbnails-container'),
+                btnPrev: document.getElementById('btn-prev'),
+                btnNext: document.getElementById('btn-next'),
+                btnAutoplay: document.getElementById('btn-autoplay'),
+                iconAutoplay: document.getElementById('icon-autoplay'),
+                textAutoplay: document.getElementById('text-autoplay'),
+                selectSpeed: document.getElementById('select-speed'),
+                autoplayProgress: document.getElementById('autoplay-progress'),
+                btnZoom: document.getElementById('btn-zoom'),
+                iconZoom: document.getElementById('icon-zoom'),
+                btnFullscreen: document.getElementById('btn-fullscreen'),
+                iconFullscreen: document.getElementById('icon-fullscreen'),
+                sliderViewport: document.getElementById('slider-viewport'),
+                slideStage: document.getElementById('slide-stage'),
+                btnQuickEdit: document.getElementById('btn-quick-edit'),
+                btnCopyUrl: document.getElementById('btn-copy-url'),
+                // دکمه‌های اصلی هدر
+                btnOpenImport: document.getElementById('btn-open-import'),
+                btnJsonBackup: document.getElementById('btn-json-backup'),
+                btnOpenJsonImport: document.getElementById('btn-open-json-import'),
+                btnDownloadExcel: document.getElementById('btn-download-excel'),
+                btnOpenManager: document.getElementById('btn-open-manager'),
+                // مودال ایمپورت URL
+                modalImport: document.getElementById('modal-import'),
+                tabSingleImport: document.getElementById('tab-single-import'),
+                tabBulkImport: document.getElementById('tab-bulk-import'),
+                formSingleImport: document.getElementById('form-single-import'),
+                formBulkImport: document.getElementById('form-bulk-import'),
+                inputUrl: document.getElementById('input-url'),
+                inputTitle: document.getElementById('input-title'),
+                inputTag: document.getElementById('input-tag'),
+                inputDesc: document.getElementById('input-desc'),
+                inputBulkUrls: document.getElementById('input-bulk-urls'),
+                urlValidationMsg: document.getElementById('url-validation-msg'),
+                livePreviewBox: document.getElementById('live-preview-box'),
+                livePreviewImg: document.getElementById('live-preview-img'),
+                livePreviewStatus: document.getElementById('live-preview-status'),
+                livePreviewDim: document.getElementById('live-preview-dim'),
+                // مودال ایمپورت JSON
+                modalJsonImport: document.getElementById('modal-json-import'),
+                inputJsonFile: document.getElementById('input-json-file'),
+                textareaJsonImport: document.getElementById('textarea-json-import'),
+                btnValidateJson: document.getElementById('btn-validate-json'),
+                btnApplyJsonImport: document.getElementById('btn-apply-json-import'),
+                jsonPreviewBox: document.getElementById('json-preview-box'),
+                jsonPreviewSummary: document.getElementById('json-preview-summary'),
+                jsonPreviewMeta: document.getElementById('json-preview-meta'),
+                jsonPreviewList: document.getElementById('json-preview-list'),
+                // مودال مدیریت اسلایدها
+                modalManager: document.getElementById('modal-manager'),
+                formEditSlide: document.getElementById('form-edit-slide'),
+                editSlideNumber: document.getElementById('edit-slide-number'),
+                editSlideIndex: document.getElementById('edit-slide-index'),
+                editTitle: document.getElementById('edit-title'),
+                editTag: document.getElementById('edit-tag'),
+                editUrl: document.getElementById('edit-url'),
+                editDesc: document.getElementById('edit-desc'),
+                btnCancelEdit: document.getElementById('btn-cancel-edit'),
+                managerList: document.getElementById('manager-list'),
+                btnResetDefaults: document.getElementById('btn-reset-defaults'),
+                toastContainer: document.getElementById('toast-container')
+            };
+
+            function showToast(message, type = 'info') {
+                const colors = {
+                    success: 'bg-emerald-950/95 border-emerald-500/50 text-emerald-200',
+                    error: 'bg-rose-950/95 border-rose-500/50 text-rose-200',
+                    warning: 'bg-amber-950/95 border-amber-500/50 text-amber-200',
+                    info: 'bg-slate-900/95 border-indigo-500/50 text-slate-100'
+                };
+                const icons = {
+                    success: 'check-circle-2',
+                    error: 'alert-circle',
+                    warning: 'alert-triangle',
+                    info: 'info'
+                };
+
+                const toast = document.createElement('div');
+                toast.className = `pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-xl border shadow-2xl backdrop-blur-md text-xs sm:text-sm transition-all duration-300 transform translate-y-2 opacity-0 ${colors[type] || colors.info}`;
+                toast.innerHTML = `
+                    <i data-lucide="${icons[type] || 'info'}" class="w-4 h-4 shrink-0"></i>
+                    <span class="flex-1 leading-relaxed">${escapeHtml(message)}</span>
+                `;
+
+                dom.toastContainer.appendChild(toast);
+                lucide.createIcons({ root: toast });
+
+                requestAnimationFrame(() => {
+                    toast.classList.remove('translate-y-2', 'opacity-0');
+                });
+
+                setTimeout(() => {
+                    toast.classList.add('opacity-0', 'translate-y-2');
+                    setTimeout(() => toast.remove(), 300);
+                }, 3600);
+            }
+
+            function escapeHtml(str) {
+                return String(str ?? '')
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;')
+                    .replace(/'/g, '&#39;');
+            }
+
+            function normalizeSlide(raw, index = 0) {
+                return {
+                    id: String(raw?.id || `slide-${Date.now()}-${index}`),
+                    url: String(raw?.url || '').trim(),
+                    title: String(raw?.title || `تصویر شماره ${index + 1}`).trim(),
+                    description: String(raw?.description || raw?.desc || '').trim(),
+                    tag: String(raw?.tag || raw?.category || 'عمومی').trim(),
+                    addedAt: String(raw?.addedAt || new Date().toISOString())
+                };
+            }
+
+            function loadStateFromStorage() {
+                try {
+                    const saved = localStorage.getItem(STORAGE_KEY);
+                    if (saved) {
+                        const parsed = JSON.parse(saved);
+                        const rawSlides = Array.isArray(parsed) ? parsed : parsed?.slides;
+                        if (Array.isArray(rawSlides) && rawSlides.length > 0) {
+                            state.slides = rawSlides.map((s, idx) => normalizeSlide(s, idx)).filter(s => isValidHttpUrl(s.url));
+                            if (state.slides.length > 0) {
+                                const savedIndex = Number.isInteger(parsed?.currentIndex) ? parsed.currentIndex : 0;
+                                state.currentIndex = Math.min(Math.max(0, savedIndex), state.slides.length - 1);
+                                if (Number.isInteger(parsed?.autoplayIntervalMs) && parsed.autoplayIntervalMs >= 1000) {
+                                    state.autoplayIntervalMs = parsed.autoplayIntervalMs;
+                                    dom.selectSpeed.value = String(state.autoplayIntervalMs);
+                                }
+                                return;
+                            }
+                        }
+                    }
+                } catch (err) {
+                    console.warn('خطا در بارگذاری وضعیت از LocalStorage:', err);
+                }
+
+                state.slides = JSON.parse(JSON.stringify(DEFAULT_SLIDES));
+                state.currentIndex = 0;
+                saveStateToStorage();
+            }
+
+            function saveStateToStorage() {
+                try {
+                    const payload = {
+                        schemaVersion: JSON_SCHEMA_VERSION,
+                        updatedAt: new Date().toISOString(),
+                        currentIndex: state.currentIndex,
+                        autoplayIntervalMs: state.autoplayIntervalMs,
+                        slides: state.slides
+                    };
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+                } catch (err) {
+                    showToast('خطا در ذخیره‌سازی وضعیت در حافظه مرورگر.', 'error');
+                }
+            }
+
+            function buildFullBackupObject() {
+                return {
+                    app: 'Modern RTL Image Slider',
+                    schemaVersion: JSON_SCHEMA_VERSION,
+                    exportedAt: new Date().toISOString(),
+                    totalSlides: state.slides.length,
+                    activeSlideIndex: state.currentIndex,
+                    activeSlideUrl: state.slides[state.currentIndex]?.url || '',
+                    settings: {
+                        autoplayIntervalMs: state.autoplayIntervalMs,
+                        isZoomed: state.isZoomed,
+                        direction: 'rtl',
+                        language: 'fa'
+                    },
+                    imageUrls: state.slides.map((slide, idx) => ({
+                        order: idx + 1,
+                        id: slide.id,
+                        title: slide.title,
+                        url: slide.url,
+                        tag: slide.tag
+                    })),
+                    slides: state.slides.map((slide, idx) => ({
+                        order: idx + 1,
+                        id: slide.id,
+                        title: slide.title,
+                        url: slide.url,
+                        tag: slide.tag,
+                        description: slide.description,
+                        addedAt: slide.addedAt
+                    }))
+                };
+            }
+
+            function triggerFileDownload(content, filename, mimeType) {
+                const blob = new Blob([content], { type: mimeType });
+                const url = URL.createObjectURL(blob);
+                const link = document.createElement('a');
+                link.href = url;
+                link.download = filename;
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                setTimeout(() => URL.revokeObjectURL(url), 1000);
+            }
+
+            function getDateStamp() {
+                const now = new Date();
+                const yyyy = now.getFullYear();
+                const mm = String(now.getMonth() + 1).padStart(2, '0');
+                const dd = String(now.getDate()).padStart(2, '0');
+                return `${yyyy}-${mm}-${dd}`;
+            }
+
+            /**
+             * بک‌آپ کامل JSON شامل همه اطلاعات و URL تصاویر
+             */
+            function handleJsonBackupDownload() {
+                try {
+                    const backupObj = buildFullBackupObject();
+                    const jsonText = JSON.stringify(backupObj, null, 2);
+                    const filename = `slider-backup-${getDateStamp()}.json`;
+                    triggerFileDownload(jsonText, filename, 'application/json;charset=utf-8');
+                    showToast(`فایل بک‌آپ JSON (${state.slides.length} تصویر و تمام URLها) دانلود شد.`, 'success');
+                } catch (err) {
+                    showToast('خطا در ساخت فایل بک‌آپ JSON.', 'error');
+                }
+            }
+
+            /**
+             * تولید و دانلود فایل اکسل استاندارد (.xlsx راست‌به‌چپ با SheetJS و پشتیبان XML)
+             */
+            function handleExcelDownload() {
+                try {
+                    const exportedAtFa = new Date().toLocaleString('fa-IR');
+
+                    if (typeof XLSX !== 'undefined' && XLSX?.utils) {
+                        const sheetRows = [
+                            ['گزارش جامع تصاویر و لینک‌های (URL) اسلایدر'],
+                            [`تاریخ خروجی: ${exportedAtFa}`, '', `تعداد کل تصاویر: ${state.slides.length}`],
+                            [],
+                            ['ردیف', 'شناسه (ID)', 'عنوان تصویر', 'برچسب', 'لینک مستقیم تصویر (URL)', 'توضیحات', 'تاریخ ایجاد']
+                        ];
+
+                        state.slides.forEach((slide, index) => {
+                            sheetRows.push([
+                                index + 1,
+                                slide.id,
+                                slide.title,
+                                slide.tag || 'عمومی',
+                                slide.url,
+                                slide.description || '-',
+                                slide.addedAt || '-'
+                            ]);
+                        });
+
+                        const worksheet = XLSX.utils.aoa_to_sheet(sheetRows);
+                        worksheet['!cols'] = [
+                            { wch: 8 },
+                            { wch: 18 },
+                            { wch: 30 },
+                            { wch: 18 },
+                            { wch: 52 },
+                            { wch: 38 },
+                            { wch: 24 }
+                        ];
+                        worksheet['!merges'] = [
+                            { s: { r: 0, c: 0 }, e: { r: 0, c: 6 } },
+                            { s: { r: 1, c: 0 }, e: { r: 1, c: 1 } },
+                            { s: { r: 1, c: 2 }, e: { r: 1, c: 6 } }
+                        ];
+
+                        const workbook = XLSX.utils.book_new();
+                        workbook.Workbook = { Views: [{ RTL: true }] };
+                        worksheet['!views'] = [{ rightToLeft: true }];
+
+                        XLSX.utils.book_append_sheet(workbook, worksheet, 'تصاویر اسلایدر');
+                        XLSX.writeFile(workbook, `slider-images-${getDateStamp()}.xlsx`);
+                        showToast(`فایل اکسل (.xlsx) شامل ${state.slides.length} تصویر و لینک URL دانلود شد.`, 'success');
+                        return;
+                    }
+
+                    // پشتیبان در صورت عدم دسترسی به CDN کتابخانه SheetJS
+                    const rowsXml = state.slides.map((slide, index) => `
+                        <Row ss:AutoFitHeight="1">
+                            <Cell><Data ss:Type="Number">${index + 1}</Data></Cell>
+                            <Cell><Data ss:Type="String">${escapeHtml(slide.id)}</Data></Cell>
+                            <Cell><Data ss:Type="String">${escapeHtml(slide.title)}</Data></Cell>
+                            <Cell><Data ss:Type="String">${escapeHtml(slide.tag || 'عمومی')}</Data></Cell>
+                            <Cell><Data ss:Type="String">${escapeHtml(slide.url)}</Data></Cell>
+                            <Cell><Data ss:Type="String">${escapeHtml(slide.description || '-')}</Data></Cell>
+                            <Cell><Data ss:Type="String">${escapeHtml(slide.addedAt || '-')}</Data></Cell>
+                        </Row>`).join('');
+
+                    const excelXml = `<?xml version="1.0" encoding="UTF-8"?>
+<?mso-application progid="Excel.Sheet"?>
+<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">
+ <Worksheet ss:Name="تصاویر اسلایدر" ss:RightToLeft="1">
+  <Table>
+   <Row><Cell><Data ss:Type="String">گزارش جامع تصاویر و لینک‌های (URL) اسلایدر — ${escapeHtml(exportedAtFa)}</Data></Cell></Row>
+   <Row>
+    <Cell><Data ss:Type="String">ردیف</Data></Cell>
+    <Cell><Data ss:Type="String">شناسه (ID)</Data></Cell>
+    <Cell><Data ss:Type="String">عنوان تصویر</Data></Cell>
+    <Cell><Data ss:Type="String">برچسب</Data></Cell>
+    <Cell><Data ss:Type="String">لینک مستقیم تصویر (URL)</Data></Cell>
+    <Cell><Data ss:Type="String">توضیحات</Data></Cell>
+    <Cell><Data ss:Type="String">تاریخ ایجاد</Data></Cell>
+   </Row>
+   ${rowsXml}
+  </Table>
+ </Worksheet>
+</Workbook>`;
+                    triggerFileDownload('\uFEFF' + excelXml, `slider-images-${getDateStamp()}.xls`, 'application/vnd.ms-excel;charset=utf-8');
+                    showToast('فایل اکسل تصاویر و لینک‌ها با موفقیت دانلود شد.', 'success');
+                } catch (err) {
+                    showToast('خطا در ایجاد فایل اکسل.', 'error');
+                }
+            }
+
+            function renderCurrentSlide() {
+                if (state.slides.length === 0) {
+                    state.slides = JSON.parse(JSON.stringify(DEFAULT_SLIDES));
+                    state.currentIndex = 0;
+                    saveStateToStorage();
+                }
+
+                state.currentIndex = Math.min(Math.max(0, state.currentIndex), state.slides.length - 1);
+                const slide = state.slides[state.currentIndex];
+
+                if (state.isZoomed) {
+                    toggleZoom(false);
+                }
+
+                dom.imageLoader.classList.remove('hidden');
+                dom.mainImage.classList.remove('slide-animate');
+                void dom.mainImage.offsetWidth;
+                dom.mainImage.classList.add('slide-animate');
+
+                dom.mainImage.onload = () => {
+                    dom.imageLoader.classList.add('hidden');
+                };
+                dom.mainImage.onerror = () => {
+                    dom.imageLoader.classList.add('hidden');
+                    if (dom.mainImage.src !== FALLBACK_IMAGE) {
+                        dom.mainImage.src = FALLBACK_IMAGE;
+                        dom.ambientImage.src = FALLBACK_IMAGE;
+                    }
+                };
+
+                dom.mainImage.src = slide.url;
+                dom.mainImage.alt = slide.title || 'تصویر اسلاید';
+                dom.ambientImage.src = slide.url;
+
+                dom.slideTitle.textContent = slide.title || `تصویر شماره ${state.currentIndex + 1}`;
+                dom.slideDesc.textContent = slide.description || 'بدون توضیحات اضافی';
+                dom.slideCounter.textContent = `${state.currentIndex + 1} / ${state.slides.length}`;
+                dom.slideTagBadge.textContent = slide.tag || 'عمومی';
+                dom.badgeCount.textContent = String(state.slides.length);
+                dom.mobileSlideCount.textContent = String(state.slides.length);
+
+                saveStateToStorage();
+                updateActiveThumbnail();
+            }
+
+            function renderThumbnails() {
+                dom.thumbnailsContainer.innerHTML = '';
+                state.slides.forEach((slide, index) => {
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.dataset.index = String(index);
+                    const isActive = index === state.currentIndex;
+                    btn.className = isActive
+                        ? 'relative shrink-0 w-20 h-14 sm:w-24 sm:h-16 rounded-xl overflow-hidden transition-all duration-200 cursor-pointer focus:outline-none ring-2 ring-indigo-500 ring-offset-2 ring-offset-slate-900 scale-105 opacity-100'
+                        : 'relative shrink-0 w-20 h-14 sm:w-24 sm:h-16 rounded-xl overflow-hidden transition-all duration-200 cursor-pointer focus:outline-none opacity-55 hover:opacity-90 border border-slate-700/70';
+
+                    btn.innerHTML = `
+                        <img src="${escapeHtml(slide.url)}" alt="${escapeHtml(slide.title)}"
+                             onerror="this.onerror=null;this.src='${FALLBACK_IMAGE}';"
+                             class="w-full h-full object-cover pointer-events-none">
+                        <span class="absolute bottom-1 right-1 px-1.5 py-0.5 rounded bg-slate-950/80 text-[10px] font-bold text-slate-200">${index + 1}</span>
+                    `;
+                    btn.addEventListener('click', () => goToSlide(index));
+                    dom.thumbnailsContainer.appendChild(btn);
+                });
+            }
+
+            function updateActiveThumbnail() {
+                const thumbs = dom.thumbnailsContainer.querySelectorAll('button');
+                thumbs.forEach((btn, idx) => {
+                    if (idx === state.currentIndex) {
+                        btn.className = 'relative shrink-0 w-20 h-14 sm:w-24 sm:h-16 rounded-xl overflow-hidden transition-all duration-200 cursor-pointer focus:outline-none ring-2 ring-indigo-500 ring-offset-2 ring-offset-slate-900 scale-105 opacity-100';
+                        btn.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+                    } else {
+                        btn.className = 'relative shrink-0 w-20 h-14 sm:w-24 sm:h-16 rounded-xl overflow-hidden transition-all duration-200 cursor-pointer focus:outline-none opacity-55 hover:opacity-90 border border-slate-700/70';
+                    }
+                });
+            }
+
+            function goToSlide(index) {
+                const total = state.slides.length;
+                if (total === 0) return;
+                state.currentIndex = (index + total) % total;
+                renderCurrentSlide();
+                if (state.isAutoplay) {
+                    restartAutoplayTimer();
+                }
+            }
+
+            function nextSlide() {
+                goToSlide(state.currentIndex + 1);
+            }
+
+            function prevSlide() {
+                goToSlide(state.currentIndex - 1);
+            }
+
+            function startAutoplay() {
+                state.isAutoplay = true;
+                dom.btnAutoplay.classList.remove('bg-slate-800/90');
+                dom.btnAutoplay.classList.add('bg-indigo-600', 'text-white');
+                dom.iconAutoplay.setAttribute('data-lucide', 'pause');
+                dom.textAutoplay.textContent = 'توقف پخش';
+                lucide.createIcons({ root: dom.btnAutoplay });
+                restartAutoplayTimer();
+            }
+
+            function stopAutoplay() {
+                state.isAutoplay = false;
+                clearInterval(state.autoplayTimer);
+                cancelAnimationFrame(state.progressTimer);
+                dom.autoplayProgress.style.width = '0%';
+                dom.btnAutoplay.classList.add('bg-slate-800/90');
+                dom.btnAutoplay.classList.remove('bg-indigo-600', 'text-white');
+                dom.iconAutoplay.setAttribute('data-lucide', 'play');
+                dom.textAutoplay.textContent = 'پخش خودکار';
+                lucide.createIcons({ root: dom.btnAutoplay });
+            }
+
+            function toggleAutoplay() {
+                if (state.isAutoplay) stopAutoplay();
+                else startAutoplay();
+            }
+
+            function restartAutoplayTimer() {
+                clearInterval(state.autoplayTimer);
+                cancelAnimationFrame(state.progressTimer);
+                const duration = state.autoplayIntervalMs;
+                const startTime = performance.now();
+
+                function updateBar(now) {
+                    if (!state.isAutoplay) return;
+                    const pct = Math.min(((now - startTime) / duration) * 100, 100);
+                    dom.autoplayProgress.style.width = `${pct}%`;
+                    if (pct < 100) {
+                        state.progressTimer = requestAnimationFrame(updateBar);
+                    }
+                }
+                state.progressTimer = requestAnimationFrame(updateBar);
+                state.autoplayTimer = setInterval(nextSlide, duration);
+            }
+
+            function toggleZoom(forceState = null) {
+                state.isZoomed = forceState !== null ? forceState : !state.isZoomed;
+                if (state.isZoomed) {
+                    dom.mainImage.classList.add('scale-150', 'cursor-zoom-out');
+                    dom.iconZoom.setAttribute('data-lucide', 'zoom-out');
+                    dom.btnZoom.classList.add('bg-indigo-600', 'text-white');
+                    if (state.isAutoplay) stopAutoplay();
+                } else {
+                    dom.mainImage.classList.remove('scale-150', 'cursor-zoom-out');
+                    dom.mainImage.style.transformOrigin = 'center center';
+                    dom.iconZoom.setAttribute('data-lucide', 'zoom-in');
+                    dom.btnZoom.classList.remove('bg-indigo-600', 'text-white');
+                }
+                lucide.createIcons({ root: dom.btnZoom });
+            }
+
+            dom.slideStage.addEventListener('mousemove', (e) => {
+                if (!state.isZoomed) return;
+                const rect = dom.slideStage.getBoundingClientRect();
+                const xPct = ((e.clientX - rect.left) / rect.width) * 100;
+                const yPct = ((e.clientY - rect.top) / rect.height) * 100;
+                dom.mainImage.style.transformOrigin = `${xPct}% ${yPct}%`;
+            });
+
+            dom.slideStage.addEventListener('dblclick', () => toggleZoom());
+
+            function toggleFullscreen() {
+                if (!document.fullscreenElement) {
+                    dom.sliderViewport.requestFullscreen().catch(() => {
+                        showToast('مرورگر اجازه ورود به حالت تمام‌صفحه را نداد.', 'warning');
+                    });
+                } else {
+                    document.exitFullscreen();
+                }
+            }
+
+            document.addEventListener('fullscreenchange', () => {
+                const isFs = !!document.fullscreenElement;
+                dom.iconFullscreen.setAttribute('data-lucide', isFs ? 'minimize' : 'maximize');
+                lucide.createIcons({ root: dom.btnFullscreen });
+            });
+
+            function isValidHttpUrl(str) {
+                try {
+                    const url = new URL(String(str || '').trim());
+                    return url.protocol === 'http:' || url.protocol === 'https:';
+                } catch (_) {
+                    return false;
+                }
+            }
+
+            function validateImageLoad(url) {
+                return new Promise((resolve) => {
+                    if (!isValidHttpUrl(url)) {
+                        resolve({ valid: false, reason: 'آدرس URL معتبر نیست.' });
+                        return;
+                    }
+                    const img = new Image();
+                    const timer = setTimeout(() => {
+                        resolve({ valid: false, reason: 'مهلت زمانی بارگذاری تصویر به پایان رسید.' });
+                    }, 8000);
+
+                    img.onload = () => {
+                        clearTimeout(timer);
+                        resolve({ valid: true, width: img.naturalWidth, height: img.naturalHeight });
+                    };
+                    img.onerror = () => {
+                        clearTimeout(timer);
+                        resolve({ valid: false, reason: 'امکان بارگذاری تصویر از این لینک وجود ندارد.' });
+                    };
+                    img.src = url.trim();
+                });
+            }
+
+            let previewDebounce = null;
+            dom.inputUrl.addEventListener('input', () => {
+                clearTimeout(previewDebounce);
+                const val = dom.inputUrl.value.trim();
+                dom.urlValidationMsg.classList.add('hidden');
+                dom.livePreviewBox.classList.add('hidden');
+                if (!val) return;
+
+                previewDebounce = setTimeout(async () => {
+                    if (!isValidHttpUrl(val)) {
+                        dom.urlValidationMsg.textContent = 'لطفاً یک آدرس معتبر با http:// یا https:// وارد کنید.';
+                        dom.urlValidationMsg.className = 'text-xs mt-1.5 text-rose-400';
+                        dom.urlValidationMsg.classList.remove('hidden');
+                        return;
+                    }
+                    dom.urlValidationMsg.textContent = 'در حال بررسی تصویر...';
+                    dom.urlValidationMsg.className = 'text-xs mt-1.5 text-cyan-400';
+                    dom.urlValidationMsg.classList.remove('hidden');
+
+                    const res = await validateImageLoad(val);
+                    if (res.valid) {
+                        dom.urlValidationMsg.classList.add('hidden');
+                        dom.livePreviewImg.src = val;
+                        dom.livePreviewStatus.textContent = 'تصویر معتبر است و آماده افزودن می‌باشد';
+                        dom.livePreviewDim.textContent = `ابعاد: ${res.width} × ${res.height} پیکسل`;
+                        dom.livePreviewBox.classList.remove('hidden');
+                    } else {
+                        dom.urlValidationMsg.textContent = res.reason;
+                        dom.urlValidationMsg.className = 'text-xs mt-1.5 text-amber-400';
+                    }
+                }, 500);
+            });
+
+            dom.formSingleImport.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const url = dom.inputUrl.value.trim();
+                const title = dom.inputTitle.value.trim();
+                const tag = dom.inputTag.value.trim();
+                const description = dom.inputDesc.value.trim();
+
+                if (!isValidHttpUrl(url)) {
+                    showToast('لطفاً یک آدرس URL معتبر وارد نمایید.', 'error');
+                    return;
+                }
+
+                const submitBtn = document.getElementById('btn-submit-single');
+                const origText = submitBtn.textContent;
+                submitBtn.disabled = true;
+                submitBtn.textContent = 'در حال بررسی...';
+                const check = await validateImageLoad(url);
+                submitBtn.disabled = false;
+                submitBtn.textContent = origText;
+
+                if (!check.valid) {
+                    showToast(`خطا در ایمپورت: ${check.reason}`, 'error');
+                    return;
+                }
+
+                state.slides.push({
+                    id: 'img-' + Date.now(),
+                    url,
+                    title: title || `تصویر ایمپورت‌شده #${state.slides.length + 1}`,
+                    tag: tag || 'ایمپورت URL',
+                    description: description || 'افزوده‌شده از طریق لینک مستقیم تصویر',
+                    addedAt: new Date().toISOString()
+                });
+
+                renderThumbnails();
+                goToSlide(state.slides.length - 1);
+                dom.formSingleImport.reset();
+                dom.livePreviewBox.classList.add('hidden');
+                dom.urlValidationMsg.classList.add('hidden');
+                closeAllModals();
+                showToast('تصویر جدید با موفقیت به اسلایدر اضافه شد.', 'success');
+            });
+
+            dom.formBulkImport.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const rawText = dom.inputBulkUrls.value.trim();
+                if (!rawText) {
+                    showToast('لطفاً حداقل یک لینک تصویر وارد کنید.', 'warning');
+                    return;
+                }
+
+                const lines = rawText.split('\n').map(l => l.trim()).filter(Boolean);
+                let added = 0;
+                let failed = 0;
+                showToast(`در حال بررسی ${lines.length} لینک...`, 'info');
+
+                for (let i = 0; i < lines.length; i++) {
+                    const parts = lines[i].split('|').map(p => p.trim());
+                    const url = parts[0];
+                    const customTitle = parts[1] || '';
+                    const customTag = parts[2] || 'ایمپورت دسته‌ای';
+
+                    const check = await validateImageLoad(url);
+                    if (check.valid) {
+                        state.slides.push({
+                            id: `bulk-${Date.now()}-${i}`,
+                            url,
+                            title: customTitle || `تصویر دسته‌ای #${state.slides.length + 1}`,
+                            tag: customTag,
+                            description: 'ایمپورت دسته‌ای از طریق URL',
+                            addedAt: new Date().toISOString()
+                        });
+                        added++;
+                    } else {
+                        failed++;
+                    }
+                }
+
+                if (added > 0) {
+                    renderThumbnails();
+                    goToSlide(state.slides.length - 1);
+                    dom.formBulkImport.reset();
+                    closeAllModals();
+                    showToast(`${added} تصویر اضافه شد${failed > 0 ? ` (${failed} لینک نامعتبر رد شد)` : ''}.`, 'success');
+                } else {
+                    showToast('هیچ تصویر معتبری در لینک‌های وارد شده یافت نشد.', 'error');
+                }
+            });
+
+            /**
+             * اعتبارسنجی ساختار JSON ورودی (پشتیبانی از آبجکت بک‌آپ یا آرایه مستقیم اسلایدها)
+             */
+            function parseAndValidateJsonInput(rawText) {
+                if (!rawText || !rawText.trim()) {
+                    throw new Error('محتوای JSON خالی است.');
+                }
+
+                let parsed;
+                try {
+                    parsed = JSON.parse(rawText);
+                } catch (_) {
+                    throw new Error('ساختار JSON نامعتبر است؛ خطای نحوی در متن وجود دارد.');
+                }
+
+                const candidateSlides = Array.isArray(parsed)
+                    ? parsed
+                    : (Array.isArray(parsed?.slides) ? parsed.slides : null);
+
+                if (!candidateSlides) {
+                    throw new Error('اسکیمای JSON معتبر نیست؛ آرایه "slides" یا لیست اسلایدها یافت نشد.');
+                }
+
+                const validSlides = [];
+                const invalidItems = [];
+
+                candidateSlides.forEach((item, idx) => {
+                    const normalized = normalizeSlide(item, idx);
+                    if (isValidHttpUrl(normalized.url)) {
+                        validSlides.push(normalized);
+                    } else {
+                        invalidItems.push({ index: idx + 1, title: normalized.title, url: normalized.url });
+                    }
+                });
+
+                if (validSlides.length === 0) {
+                    throw new Error('هیچ اسلایدی با لینک تصویر (URL) معتبر در فایل JSON پیدا نشد.');
+                }
+
+                const settings = parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+                    ? {
+                        autoplayIntervalMs: Number.isInteger(parsed?.settings?.autoplayIntervalMs)
+                            ? parsed.settings.autoplayIntervalMs
+                            : null,
+                        activeSlideIndex: Number.isInteger(parsed?.activeSlideIndex)
+                            ? parsed.activeSlideIndex
+                            : 0,
+                        exportedAt: parsed?.exportedAt || null
+                    }
+                    : { autoplayIntervalMs: null, activeSlideIndex: 0, exportedAt: null };
+
+                return { validSlides, invalidItems, settings };
+            }
+
+            function renderJsonValidationPreview() {
+                try {
+                    const result = parseAndValidateJsonInput(dom.textareaJsonImport.value);
+                    state.validatedJsonPayload = result;
+
+                    dom.jsonPreviewBox.classList.remove('hidden');
+                    dom.jsonPreviewSummary.textContent = `${result.validSlides.length} اسلاید معتبر آماده ایمپورت است` +
+                        (result.invalidItems.length > 0 ? ` (${result.invalidItems.length} مورد با URL نامعتبر نادیده گرفته می‌شود)` : '');
+                    dom.jsonPreviewMeta.textContent = result.settings.exportedAt
+                        ? `تاریخ بک‌آپ: ${new Date(result.settings.exportedAt).toLocaleString('fa-IR')}`
+                        : 'فرمت آرایه استاندارد';
+
+                    dom.jsonPreviewList.innerHTML = result.validSlides.map((s, i) => `
+                        <div class="flex items-center justify-between gap-2 p-2 rounded-lg bg-slate-900 border border-slate-800">
+                            <span class="font-semibold text-slate-200 truncate">${i + 1}. ${escapeHtml(s.title)}</span>
+                            <span class="text-[11px] text-cyan-400 font-mono truncate max-w-[55%]" dir="ltr">${escapeHtml(s.url)}</span>
+                        </div>
+                    `).join('');
+
+                    showToast('اعتبارسنجی JSON با موفقیت انجام شد.', 'success');
+                } catch (err) {
+                    state.validatedJsonPayload = null;
+                    dom.jsonPreviewBox.classList.add('hidden');
+                    showToast(err.message, 'error');
+                }
+            }
+
+            dom.inputJsonFile.addEventListener('change', (e) => {
+                const file = e.target.files?.[0];
+                if (!file) return;
+
+                const reader = new FileReader();
+                reader.onload = (ev) => {
+                    dom.textareaJsonImport.value = String(ev.target?.result || '');
+                    renderJsonValidationPreview();
+                };
+                reader.onerror = () => {
+                    showToast('خطا در خواندن فایل JSON انتخاب‌شده.', 'error');
+                };
+                reader.readAsText(file, 'utf-8');
+            });
+
+            dom.btnValidateJson.addEventListener('click', renderJsonValidationPreview);
+
+            dom.btnApplyJsonImport.addEventListener('click', () => {
+                let payload = state.validatedJsonPayload;
+                if (!payload) {
+                    try {
+                        payload = parseAndValidateJsonInput(dom.textareaJsonImport.value);
+                    } catch (err) {
+                        showToast(err.message, 'error');
+                        return;
+                    }
+                }
+
+                const selectedMode = document.querySelector('input[name="json-import-mode"]:checked')?.value || 'merge';
+                if (selectedMode === 'replace') {
+                    state.slides = payload.validSlides;
+                    if (payload.settings.autoplayIntervalMs && payload.settings.autoplayIntervalMs >= 1000) {
+                        state.autoplayIntervalMs = payload.settings.autoplayIntervalMs;
+                        dom.selectSpeed.value = String(state.autoplayIntervalMs);
+                    }
+                    state.currentIndex = Math.min(Math.max(0, payload.settings.activeSlideIndex), state.slides.length - 1);
+                } else {
+                    const startIdx = state.slides.length;
+                    state.slides = state.slides.concat(payload.validSlides);
+                    state.currentIndex = startIdx;
+                }
+
+                state.validatedJsonPayload = null;
+                dom.textareaJsonImport.value = '';
+                dom.inputJsonFile.value = '';
+                dom.jsonPreviewBox.classList.add('hidden');
+                renderThumbnails();
+                renderCurrentSlide();
+                closeAllModals();
+                showToast(
+                    selectedMode === 'replace'
+                        ? `بک‌آپ JSON با ${state.slides.length} اسلاید جایگزین شد.`
+                        : `${payload.validSlides.length} اسلاید از فایل JSON به لیست اضافه شد.`,
+                    'success'
+                );
+            });
+
+            function renderManagerList() {
+                dom.managerList.innerHTML = '';
+                state.confirmResetPending = false;
+                dom.btnResetDefaults.innerHTML = `<i data-lucide="rotate-ccw" class="w-4 h-4"></i><span>بازنشانی به تصاویر پیش‌فرض</span>`;
+                lucide.createIcons({ root: dom.btnResetDefaults });
+
+                state.slides.forEach((slide, index) => {
+                    const item = document.createElement('div');
+                    item.className = 'flex items-center gap-3 p-2.5 rounded-xl bg-slate-950/90 border border-slate-800 hover:border-slate-700 transition-colors';
+                    item.innerHTML = `
+                        <span class="w-6 text-center text-xs font-bold text-slate-500">${index + 1}</span>
+                        <img src="${escapeHtml(slide.url)}" alt="" onerror="this.onerror=null;this.src='${FALLBACK_IMAGE}';" class="w-16 h-12 rounded-lg object-cover bg-slate-800 shrink-0">
+                        <div class="flex-1 min-w-0">
+                            <div class="flex items-center gap-2">
+                                <h4 class="text-xs sm:text-sm font-semibold text-slate-100 truncate">${escapeHtml(slide.title || 'بدون عنوان')}</h4>
+                                <span class="px-2 py-0.5 rounded bg-slate-800 text-[10px] text-indigo-300 shrink-0">${escapeHtml(slide.tag || 'عمومی')}</span>
+                            </div>
+                            <p class="text-[11px] text-slate-500 truncate mt-0.5" dir="ltr">${escapeHtml(slide.url)}</p>
+                        </div>
+                        <div class="flex items-center gap-1 shrink-0">
+                            <button type="button" data-action="edit" data-index="${index}" title="ویرایش عنوان، برچسب و URL"
+                                class="p-1.5 rounded-lg bg-indigo-500/15 hover:bg-indigo-600 text-indigo-300 hover:text-white transition-colors cursor-pointer">
+                                <i data-lucide="pencil" class="w-4 h-4"></i>
+                            </button>
+                            <button type="button" data-action="up" data-index="${index}" ${index === 0 ? 'disabled' : ''} title="انتقال به بالا"
+                                class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-30 disabled:pointer-events-none text-slate-300 transition-colors cursor-pointer">
+                                <i data-lucide="arrow-up" class="w-4 h-4"></i>
+                            </button>
+                            <button type="button" data-action="down" data-index="${index}" ${index === state.slides.length - 1 ? 'disabled' : ''} title="انتقال به پایین"
+                                class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-30 disabled:pointer-events-none text-slate-300 transition-colors cursor-pointer">
+                                <i data-lucide="arrow-down" class="w-4 h-4"></i>
+                            </button>
+                            <button type="button" data-action="delete" data-index="${index}" title="حذف اسلاید"
+                                class="p-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-600 text-rose-400 hover:text-white transition-colors cursor-pointer mr-1">
+                                <i data-lucide="trash-2" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                    `;
+                    dom.managerList.appendChild(item);
+                });
+
+                lucide.createIcons({ root: dom.managerList });
+            }
+
+            function openSlideEditor(index) {
+                const slide = state.slides[index];
+                if (!slide) return;
+                dom.editSlideIndex.value = String(index);
+                dom.editSlideNumber.textContent = String(index + 1);
+                dom.editTitle.value = slide.title || '';
+                dom.editTag.value = slide.tag || '';
+                dom.editUrl.value = slide.url || '';
+                dom.editDesc.value = slide.description || '';
+                dom.formEditSlide.classList.remove('hidden');
+                dom.editTitle.focus();
+            }
+
+            dom.btnCancelEdit.addEventListener('click', () => {
+                dom.formEditSlide.classList.add('hidden');
+            });
+
+            dom.formEditSlide.addEventListener('submit', (e) => {
+                e.preventDefault();
+                const index = parseInt(dom.editSlideIndex.value, 10);
+                const slide = state.slides[index];
+                if (!slide) return;
+
+                const newUrl = dom.editUrl.value.trim();
+                if (!isValidHttpUrl(newUrl)) {
+                    showToast('لینک تصویر (URL) واردشده معتبر نیست.', 'error');
+                    return;
+                }
+
+                slide.title = dom.editTitle.value.trim() || `تصویر شماره ${index + 1}`;
+                slide.tag = dom.editTag.value.trim() || 'عمومی';
+                slide.url = newUrl;
+                slide.description = dom.editDesc.value.trim();
+
+                dom.formEditSlide.classList.add('hidden');
+                renderManagerList();
+                renderThumbnails();
+                renderCurrentSlide();
+                showToast('تغییرات اسلاید با موفقیت ذخیره شد.', 'success');
+            });
+
+            dom.managerList.addEventListener('click', (e) => {
+                const btn = e.target.closest('button[data-action]');
+                if (!btn) return;
+                const action = btn.dataset.action;
+                const index = parseInt(btn.dataset.index, 10);
+
+                if (action === 'edit') {
+                    openSlideEditor(index);
+                    return;
+                } else if (action === 'up' && index > 0) {
+                    [state.slides[index - 1], state.slides[index]] = [state.slides[index], state.slides[index - 1]];
+                    if (state.currentIndex === index) state.currentIndex--;
+                    else if (state.currentIndex === index - 1) state.currentIndex++;
+                } else if (action === 'down' && index < state.slides.length - 1) {
+                    [state.slides[index + 1], state.slides[index]] = [state.slides[index], state.slides[index + 1]];
+                    if (state.currentIndex === index) state.currentIndex++;
+                    else if (state.currentIndex === index + 1) state.currentIndex--;
+                } else if (action === 'delete') {
+                    if (state.slides.length <= 1) {
+                        showToast('حداقل یک تصویر باید در اسلایدر باقی بماند.', 'warning');
+                        return;
+                    }
+                    state.slides.splice(index, 1);
+                    if (state.currentIndex >= state.slides.length) {
+                        state.currentIndex = state.slides.length - 1;
+                    }
+                    dom.formEditSlide.classList.add('hidden');
+                    showToast('اسلاید حذف شد.', 'info');
+                }
+
+                renderManagerList();
+                renderThumbnails();
+                renderCurrentSlide();
+            });
+
+            dom.btnResetDefaults.addEventListener('click', () => {
+                if (!state.confirmResetPending) {
+                    state.confirmResetPending = true;
+                    dom.btnResetDefaults.innerHTML = `<i data-lucide="alert-triangle" class="w-4 h-4"></i><span>برای تایید بازنشانی دوباره کلیک کنید</span>`;
+                    lucide.createIcons({ root: dom.btnResetDefaults });
+                    return;
+                }
+                state.slides = JSON.parse(JSON.stringify(DEFAULT_SLIDES));
+                state.currentIndex = 0;
+                renderManagerList();
+                renderThumbnails();
+                renderCurrentSlide();
+                showToast('لیست اسلایدها به تصاویر پیش‌فرض بازنشانی شد.', 'success');
+            });
+
+            function closeAllModals() {
+                dom.modalImport.classList.add('hidden');
+                dom.modalJsonImport.classList.add('hidden');
+                dom.modalManager.classList.add('hidden');
+            }
+
+            dom.btnOpenImport.addEventListener('click', () => {
+                if (state.isAutoplay) stopAutoplay();
+                dom.modalImport.classList.remove('hidden');
+                dom.inputUrl.focus();
+            });
+
+            dom.btnOpenJsonImport.addEventListener('click', () => {
+                if (state.isAutoplay) stopAutoplay();
+                state.validatedJsonPayload = null;
+                dom.jsonPreviewBox.classList.add('hidden');
+                dom.modalJsonImport.classList.remove('hidden');
+            });
+
+            dom.btnOpenManager.addEventListener('click', () => {
+                if (state.isAutoplay) stopAutoplay();
+                dom.formEditSlide.classList.add('hidden');
+                renderManagerList();
+                dom.modalManager.classList.remove('hidden');
+            });
+
+            dom.btnQuickEdit.addEventListener('click', () => {
+                if (state.isAutoplay) stopAutoplay();
+                renderManagerList();
+                dom.modalManager.classList.remove('hidden');
+                openSlideEditor(state.currentIndex);
+            });
+
+            document.querySelectorAll('.btn-close-modal').forEach(btn => {
+                btn.addEventListener('click', closeAllModals);
+            });
+
+            [dom.modalImport, dom.modalJsonImport, dom.modalManager].forEach(modal => {
+                modal.addEventListener('click', (e) => {
+                    if (e.target === modal) closeAllModals();
+                });
+            });
+
+            dom.tabSingleImport.addEventListener('click', () => {
+                dom.tabSingleImport.className = 'py-2 px-3 rounded-lg text-xs sm:text-sm font-semibold bg-indigo-600 text-white transition-all cursor-pointer';
+                dom.tabBulkImport.className = 'py-2 px-3 rounded-lg text-xs sm:text-sm font-medium text-slate-400 hover:text-white transition-all cursor-pointer';
+                dom.formSingleImport.classList.remove('hidden');
+                dom.formBulkImport.classList.add('hidden');
+            });
+
+            dom.tabBulkImport.addEventListener('click', () => {
+                dom.tabBulkImport.className = 'py-2 px-3 rounded-lg text-xs sm:text-sm font-semibold bg-indigo-600 text-white transition-all cursor-pointer';
+                dom.tabSingleImport.className = 'py-2 px-3 rounded-lg text-xs sm:text-sm font-medium text-slate-400 hover:text-white transition-all cursor-pointer';
+                dom.formBulkImport.classList.remove('hidden');
+                dom.formSingleImport.classList.add('hidden');
+            });
+
+            dom.btnCopyUrl.addEventListener('click', () => {
+                const currentSlide = state.slides[state.currentIndex];
+                if (!currentSlide) return;
+                const tempInput = document.createElement('input');
+                tempInput.value = currentSlide.url;
+                document.body.appendChild(tempInput);
+                tempInput.select();
+                try {
+                    document.execCommand('copy');
+                    showToast('لینک مستقیم تصویر کپی شد.', 'success');
+                } catch (_) {
+                    showToast('کپی لینک انجام نشد.', 'error');
+                }
+                document.body.removeChild(tempInput);
+            });
+
+            let touchStartX = 0;
+            let touchEndX = 0;
+            dom.slideStage.addEventListener('touchstart', (e) => {
+                touchStartX = e.changedTouches[0].screenX;
+            }, { passive: true });
+
+            dom.slideStage.addEventListener('touchend', (e) => {
+                if (state.isZoomed) return;
+                touchEndX = e.changedTouches[0].screenX;
+                const diff = touchEndX - touchStartX;
+                if (Math.abs(diff) > 45) {
+                    if (diff > 0) nextSlide();
+                    else prevSlide();
+                }
+            }, { passive: true });
+
+            document.addEventListener('keydown', (e) => {
+                const tag = document.activeElement.tagName;
+                if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') {
+                    if (e.key === 'Escape') closeAllModals();
+                    return;
+                }
+                if (e.key === 'Escape') {
+                    closeAllModals();
+                    if (state.isZoomed) toggleZoom(false);
+                } else if (e.key === 'ArrowLeft') {
+                    nextSlide();
+                } else if (e.key === 'ArrowRight') {
+                    prevSlide();
+                } else if (e.key === ' ') {
+                    e.preventDefault();
+                    toggleAutoplay();
+                } else if (e.key.toLowerCase() === 'z') {
+                    toggleZoom();
+                } else if (e.key.toLowerCase() === 'f') {
+                    toggleFullscreen();
+                }
+            });
+
+            dom.btnPrev.addEventListener('click', prevSlide);
+            dom.btnNext.addEventListener('click', nextSlide);
+            dom.btnAutoplay.addEventListener('click', toggleAutoplay);
+            dom.btnZoom.addEventListener('click', () => toggleZoom());
+            dom.btnFullscreen.addEventListener('click', toggleFullscreen);
+            dom.btnJsonBackup.addEventListener('click', handleJsonBackupDownload);
+            dom.btnDownloadExcel.addEventListener('click', handleExcelDownload);
+
+            dom.selectSpeed.addEventListener('change', (e) => {
+                state.autoplayIntervalMs = parseInt(e.target.value, 10);
+                if (state.isAutoplay) restartAutoplayTimer();
+                saveStateToStorage();
+            });
+
+            loadStateFromStorage();
+            renderThumbnails();
+            renderCurrentSlide();
+            lucide.createIcons();
+        });
+    </script>
+</body>
+</html>
